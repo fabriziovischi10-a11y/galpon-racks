@@ -185,6 +185,48 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--sel-soft)} tr.selr t
   aside{overflow:visible}
 }
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+/* ===== Láminas para imprimir (A3 apaisado), siempre en colores claros ===== */
+#impresion{display:none;
+  --bg:#ffffff; --paper:#ffffff; --panel:#ffffff; --ink:#1c2226; --ink2:#4d575d; --line:#c9cec8; --grid:#eef0ec; --grid2:#e1e5df;
+  --rack:#e2561d; --rack-soft:#fbe3d6; --yellow:#e9b821; --steel:#8d969b; --pal:#e7dcc6; --palA:#d9e2ea; --red:#d6332b; --green:#4f8f3a;
+  --sel:#1f6fd1; --sel-soft:rgba(31,111,209,.12); --warn:#c27a00; --bad:#c7322a; --ok:#3a7d44; --wall:#3a4247; --dim:#2a5c86; --tag-ink:#1c2226;
+  color:var(--ink); background:#fff; color-scheme:light}
+#impresion .lam{width:400mm;height:277mm;display:flex;flex-direction:column;border:0.6mm solid #1c2226;padding:5mm;background:#fff;break-after:page;page-break-after:always;overflow:hidden}
+#impresion .lam:last-child{break-after:auto;page-break-after:auto}
+#impresion .lam-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:4mm}
+#impresion h2{font-family:var(--f-disp);font-size:7mm;margin:0;text-transform:uppercase;letter-spacing:.03em}
+#impresion h3{font-family:var(--f-disp);font-size:5mm;margin:0;display:flex;align-items:center;gap:3mm}
+#impresion .sub{font-size:3.4mm;color:var(--ink2)}
+#impresion .cara-p{flex:1;min-height:0;display:flex;flex-direction:column;gap:1.5mm}
+#impresion .caras2{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+#impresion .caras1{flex:1;min-height:0;display:flex;flex-direction:column}
+#impresion .fig{flex:1;min-height:0;position:relative}
+#impresion .fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#impresion .nivs{font-family:var(--f-mono);font-size:3mm;color:var(--ink2)}
+#impresion .tag{background:#e9b821;color:#1c2226;border-radius:1.2mm;padding:0 2mm;font-size:4.5mm}
+#impresion table{font-size:3.4mm}
+#impresion th,#impresion td{padding:1.2mm 3mm}
+#impresion .rot{display:grid;grid-template-columns:2.2fr 2.2fr 2.4fr 1fr 1.4fr .8fr;border-top:0.6mm solid #1c2226;margin-top:3mm}
+#impresion .rot>div{border-left:0.3mm solid #1c2226;padding:1.5mm 3mm;display:flex;flex-direction:column;justify-content:center;min-width:0}
+#impresion .rot>div:first-child{border-left:0}
+#impresion .rot span{font-size:2.6mm;color:var(--ink2);text-transform:uppercase;letter-spacing:.06em}
+#impresion .rot b{font-size:3.8mm;font-family:var(--f-disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#impresion .rot .marca b{font-size:5mm;color:#e2561d}
+#impresion .ley{display:flex;gap:6mm;font-size:3.2mm;color:var(--ink2);flex-wrap:wrap}
+#impresion .ley i{display:inline-block;width:4mm;height:3mm;margin-right:1.5mm;vertical-align:-0.3mm;border:0.2mm solid #888}
+#impresion .e-hit,#impresion .e-edit-hit{display:none}
+#impresion .e-edit{text-decoration:none}
+@page{size:A3 landscape;margin:10mm}
+@media print{
+  html,body{height:auto!important;background:#fff!important;margin:0!important;padding:0!important}
+  :root{padding:0!important}
+  .app,.modal,.toast,.cota-ed,#btn-escritorio{display:none!important}
+  #impresion{display:block!important}
+  #impresion .lam{border-width:0.4mm}
+}
+body.solo-impresion .app{display:none!important}
+body.solo-impresion #impresion{display:block}
+@media screen{ body.solo-impresion{background:#8a8f93} body.solo-impresion #impresion{background:transparent;padding:10mm 0} body.solo-impresion #impresion .lam{margin:0 auto 10mm;box-shadow:0 2mm 8mm rgba(0,0,0,.3)} }
 </style>
 </head>
 <body>
@@ -199,6 +241,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--sel-soft)} tr.selr t
       <button class="btn" id="bRen">Renombrar</button>
       <span id="delWrap"><button class="btn danger" id="bDel">Borrar</button></span>
       <button class="btn" id="bJson">Exportar / importar</button>
+      <button class="btn" id="bPrint" title="Planta, alzado de cada cara, corte y resumen en láminas A3">Imprimir planos</button>
     </div>
   </header>
   <nav role="tablist">
@@ -262,6 +305,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--sel-soft)} tr.selr t
   </div>
 </div>
 
+<div id="impresion"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
@@ -1300,9 +1344,76 @@ function refreshAll(){
 }
 new ResizeObserver(()=>{ if (store.tab==='planta') vbApply(); }).observe(svg);
 
+/* ================= IMPRESIÓN: láminas A3 ================= */
+function plantaSVGImpresion(){
+  const ps = sel, pm = meas, pd = showDims, pp = showPal; sel = null; meas = []; showDims = true; showPal = true;
+  drawPlanta(); const inner = svg.innerHTML; sel = ps; meas = pm; showDims = pd; showPal = pp; drawPlanta();
+  const P = L.galpon.poly, xs = P.map(p=>p[0]), ys = P.map(p=>-p[1]);
+  const x0 = Math.min(...xs)-3.5, x1 = Math.max(...xs)+5, y0 = Math.min(...ys)-3.5, y1 = Math.max(...ys)+3.8;
+  return `<svg viewBox="${x0} ${y0} ${x1-x0} ${y1-y0}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Planta del galpón">${inner}</svg>`;
+}
+function statsCara(r, k){
+  let pos = 0, est = 0;
+  for (const m of r.mods) for (const l of tipo(modT(m,k)).niveles){ if (l.k==='P') pos += palPer(m); if (l.k==='E') est += m.w*D; }
+  return {pos, est};
+}
+function nivelesTxt(key){
+  return [...tipo(key).niveles].sort((a,b)=>a.h-b.h).map(l=>`${l.h===0?'piso':fmt(l.h)} ${l.k==='P'?'pallet':'estante'}`).join(' · ');
+}
+function construirImpresion(){
+  const hoy = new Date(); const fecha = `${String(hoy.getDate()).padStart(2,'0')}/${String(hoy.getMonth()+1).padStart(2,'0')}/${hoy.getFullYear()}`;
+  const hojas = [];
+  const t = totals(L);
+  // 1) Planta general
+  hojas.push({titulo:'Planta general', cuerpo:`<h2>Planta general · racks y nomenclatura</h2>
+    <div class="sub">${esc(L.nombre)} · ${L.racks.length} racks · ${t.mods} módulos (caras) · ${t.pos} posiciones de pallet · ${fmt(t.est,0)} m² de estantes. Medidas interiores aproximadas, tomadas del plano SOTIC.</div>
+    <div class="ley"><span><i style="background:#e7dcc6"></i>Pallet</span><span><i style="background:#d6332b"></i>Túnel de paso</span><span><i style="background:#4f8f3a"></i>Túnel de portón</span><span><i style="background:#e9b821"></i>Nomenclatura de cada cara</span><span>Cotas en metros</span></div>
+    <div class="fig">${plantaSVGImpresion()}</div>`});
+  // 2) Una lámina por rack, con el alzado de cada cara
+  for (const r of L.racks){
+    let c = `<h2>${esc(r.id)} · ${esc(r.nombre)}</h2><div class="sub">${r.doble?'Rack doble':'Rack simple'} · ${r.mods.length} módulos · largo ${fmt(runLen(r))} m · bastidor ${fmt(L.params.portico)} m. Módulo 1 = punta Sur (o Oeste en el muro Sur).</div><div class="${r.doble?'caras2':'caras1'}">`;
+    sidesOf(r).forEach((_,k)=>{ const s = statsCara(r,k); const tipos = [...new Set(r.mods.map(m=>modT(m,k)))];
+      c += `<div class="cara-p"><h3><span class="tag">${esc(cara(r,k)||'—')}</span> Cara ${caraDir(r,k)} <span class="sub">· ${s.pos} posiciones de pallet · ${fmt(s.est,1)} m² de estantes</span></h3>
+        <div class="nivs">${tipos.map(key=>`<b>${esc(key)}</b> (${esc(tipo(key).nombre)}): ${nivelesTxt(key)}`).join('<br>')}</div>
+        <div class="fig">${rackElevationSVG(r,k).replace(/<svg width="[^"]*" height="[^"]*"/, '<svg')}</div></div>`; });
+    c += `</div>`;
+    hojas.push({titulo:`Alzado ${r.id} (${carasTxt(r)||r.nombre})`, cuerpo:c});
+  }
+  // 3) Corte transversal por una fila central
+  const filas = L.racks.filter(q=>[90,270].some(a=>Math.abs(((q.ang%360)+360)%360-a)<1));
+  if (filas.length){ const q = filas[Math.floor(filas.length/2)];
+    hojas.push({titulo:'Corte transversal', cuerpo:`<h2>Corte transversal Sur–Norte por ${esc(q.id)}</h2>
+      <div class="sub">Corte por x = ${fmt(centroid(foot(q))[0])} m. Alero (${fmt(L.params.alero)} m) y flecha del techo (${fmt(L.params.flecha)} m) estimados: no figuran en los planos.</div>
+      <div class="fig">${sectionSVG(q).replace(/<svg width="[^"]*" height="[^"]*"/, '<svg')}</div>`}); }
+  // 4) Resumen por cara
+  let filasT = '';
+  for (const r of L.racks) sidesOf(r).forEach((_,k)=>{ const s = statsCara(r,k); filasT += `<tr><td><b>${esc(cara(r,k)||'—')}</b></td><td>${esc(r.id)} · ${esc(r.nombre)}</td><td>${caraDir(r,k)}</td><td class="n">${r.mods.length}</td><td class="n">${s.pos}</td><td class="n">${fmt(s.est,1)}</td><td style="font-family:var(--f-mono);font-size:3mm">${[...new Set(r.mods.map(m=>modT(m,k)))].join(', ')}</td></tr>`; });
+  hojas.push({titulo:'Resumen por cara', cuerpo:`<h2>Resumen por cara</h2><div class="sub">Posiciones de pallet y m² de estantes de cada cara.</div>
+    <table><thead><tr><th>Cara</th><th>Rack</th><th>Lado</th><th class="n">Módulos</th><th class="n">Posiciones</th><th class="n">Estantes m²</th><th>Tipos de módulo</th></tr></thead><tbody>${filasT}
+    <tr class="tot"><td colspan="4">Total</td><td class="n">${t.pos}</td><td class="n">${fmt(t.est,1)}</td><td></td></tr></tbody></table>`});
+  const N = hojas.length;
+  $('#impresion').innerHTML = hojas.map((h,i)=>`<section class="lam"><div class="lam-body">${h.cuerpo}</div>
+    <footer class="rot"><div class="marca"><span>Distribuidora</span><b>PORTAL</b></div><div><span>Obra</span><b>Galpón Parque Industrial · Sauce Viejo</b></div>
+    <div><span>Lámina</span><b>${esc(h.titulo)}</b></div><div><span>Fecha</span><b>${fecha}</b></div><div><span>Plano</span><b>${esc(L.nombre)}</b></div><div><span>Hoja</span><b>${i+1}/${N}</b></div></footer></section>`).join('');
+}
+$('#bPrint').onclick = () => { construirImpresion(); setTimeout(()=>window.print(), 150); };
+
 // arranque
-L = layoutById(store.cur) || BASES.sotic;
-refreshAll(); setTab(store.tab || 'planta'); fitView();
+const qs = new URLSearchParams(location.search);
+if (qs.get('plan')){
+  // Modo láminas: carga un plano en formato compacto (sin tocar lo guardado) y muestra solo las láminas
+  (async () => {
+    const o = await fetch(qs.get('plan')).then(r=>r.json());
+    const b = clone(BASES.sotic);
+    const lay = {...b, id:'impresion', base:true, nombre:o.nombre, params:{...b.params, ...o.params}, tipos:{...b.tipos, ...o.tipos},
+      racks:o.racks.map(([id,x,y,ang,doble,caras,mods])=>({id, nombre:(b.racks.find(q=>q.id===id)||{nombre:id}).nombre, x, y, ang, doble:!!doble,
+        caras:caras?caras.split('/'):[], mods:mods.split(',').map(s=>{ const [tt,w]=s.split('@'); const [t,t2]=tt.split('/'); const m={t, w:w?+w:2.3}; if (t2) m.t2=t2; return m; })}))};
+    L = lay; document.body.classList.add('solo-impresion'); fitView(); construirImpresion(); window.__listo = true;
+  })();
+} else {
+  L = layoutById(store.cur) || BASES.sotic;
+  refreshAll(); setTab(store.tab || 'planta'); fitView();
+}
 </script>
 
 <!-- Botón para volver al Escritorio Portal -->
