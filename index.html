@@ -1375,7 +1375,13 @@ function construirImpresion(){
     sidesOf(r).forEach((_,k)=>{ const s = statsCara(r,k); const tipos = [...new Set(r.mods.map(m=>modT(m,k)))];
       c += `<div class="cara-p"><h3><span class="tag">${esc(cara(r,k)||'—')}</span> Cara ${caraDir(r,k)} <span class="sub">· ${s.pos} posiciones de pallet · ${fmt(s.est,1)} m² de estantes</span></h3>
         <div class="nivs">${tipos.map(key=>`<b>${esc(key)}</b> (${esc(tipo(key).nombre)}): ${nivelesTxt(key)}`).join('<br>')}</div>
-        <div class="fig">${rackElevationSVG(r,k).replace(/<svg width="[^"]*" height="[^"]*"/, '<svg')}</div></div>`; });
+        ${(()=>{ const full = rackElevationSVG(r,k).replace(/<svg width="[^"]*" height="[^"]*"/, '<svg');
+          const Lr = runLen(r); if (r.doble || Lr <= 30) return `<div class="fig">${full}</div>`;
+          // racks muy largos (muro Sur): en dos tramos, uno abajo del otro, para que se lean las cotas
+          const m = full.match(/viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/); if (!m) return `<div class="fig">${full}</div>`;
+          const [x0,y0,w,h] = m.slice(1).map(Number), mitad = (Lr/2), sol = 0.6;
+          const t1 = full.replace(m[0], `viewBox="${x0} ${y0} ${mitad - x0 + sol} ${h}"`), t2 = full.replace(m[0], `viewBox="${mitad - sol} ${y0} ${x0 + w - mitad + sol} ${h}"`);
+          return `<div class="sub">Tramo 1 (desde el extremo Oeste)</div><div class="fig">${t1}</div><div class="sub">Tramo 2 (hasta el extremo Este)</div><div class="fig">${t2}</div>`; })()}</div>`; });
     c += `</div>`;
     hojas.push({titulo:`Alzado ${r.id} (${carasTxt(r)||r.nombre})`, cuerpo:c});
   }
